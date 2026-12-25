@@ -40,7 +40,6 @@ main{flex:1;overflow:auto;padding:4px 16px 96px}
 .badge{background:var(--bad);color:#fff;border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700}
 .sel{outline:3px solid var(--acc);background:#f6eef2}
 .tick{color:var(--acc);font-weight:800}
-.dh{font-weight:700;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--line)}
 .fab{position:fixed;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));background:var(--acc);color:var(--accink);border:0;border-radius:28px;padding:14px 20px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;background:none;border:0;padding:14px 2px;color:var(--mute);font-weight:600;font-size:12.5px;border-top:3px solid transparent}
@@ -75,4 +74,174 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .qbar{display:block;width:calc(100% - 32px);margin:0 16px 8px;padding:10px 12px;border-radius:10px;border:1px solid var(--acc);background:#f6eef2;font-weight:600;text-align:left}
 .pend{background:#f6eef2;color:var(--acc);border:1px solid var(--acc);border-radius:6px;padding:0 6px;font-size:11px;font-weight:700;margin-left:6px}
-.ch{font:600 18px Georgia,serif;margin:6px 0 10
+.ch{font:600 18px Georgia,serif;margin:6px 0 10px}
+#form{z-index:15}
+</style>
+</head>
+<body>
+
+<section id="login">
+  <h1>Perfume Stock</h1>
+  <div class="who">Log in to continue.</div>
+  <label for="lu">Username</label><input id="lu" autocomplete="username" autocapitalize="none">
+  <label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password">
+  <div id="lerr" class="err hidden"></div>
+  <div class="btns"><button id="lbtn" class="btn p">Log in</button></div>
+</section>
+
+<div id="app" class="hidden">
+  <header><div><h1 id="title">Total Stock</h1><div class="who" id="who"></div></div>
+    <div><button class="linkbtn" id="refresh">Refresh</button><button class="linkbtn" id="logout">Log out</button></div></header>
+  <div class="bar"><input id="q" type="search" placeholder="Search name or code"></div>
+  <button id="qbar" class="qbar hidden"></button>
+  <div id="gerr" class="err hidden" style="margin:0 16px"></div>
+  <main id="list"></main>
+  <button class="fab hidden" id="fab"></button>
+  <nav>
+    <button data-tab="stock" class="on">Stock</button>
+    <button data-tab="in">Stock In</button>
+    <button data-tab="out">Delivery</button>
+    <button data-tab="fin">Stock Out<span id="finc"></span></button>
+    <button data-tab="cust">Customer</button>
+  </nav>
+</div>
+
+<div id="selbar" class="selbar hidden"><span id="selcnt"></span>
+  <button class="btn" id="selEdit">Edit</button><button class="btn" id="selDel" style="color:var(--bad);border-color:var(--bad)">Delete</button><button class="btn" id="selX">Cancel</button></div>
+
+<div id="form" class="sheet hidden"><div class="panel">
+  <h2 id="ftitle"></h2>
+  <label for="fname">Product name</label><input id="fname" list="plist" autocomplete="off">
+  <datalist id="plist"></datalist><datalist id="clist"></datalist>
+  <div class="two">
+    <div><label for="fcode">Code</label><input id="fcode" autocomplete="off"></div>
+    <div><label for="fdate">Date</label><input id="fdate" type="date"></div>
+  </div>
+  <div class="two">
+    <div><label for="funit">Unit</label><select id="funit"><option>cartoon</option><option>pcs</option><option>packet</option></select></div>
+    <div><label for="fqty">Quantity</label><input id="fqty" type="number" inputmode="decimal" min="0" step="any"></div>
+  </div>
+  <label for="fparty" id="fplabel"></label><input id="fparty" list="clist" autocomplete="off">
+  <label for="fnote">Note</label><textarea id="fnote" rows="2"></textarea>
+  <div id="pinwrap"><label for="fpin">PIN (asked once, then not again until you log in again)</label><input id="fpin" type="password" inputmode="numeric" autocomplete="off"></div>
+  <div id="ferr" class="err hidden"></div>
+  <div class="btns"><button class="btn" id="fcancel">Cancel</button><button class="btn p" id="freview">Review</button></div>
+</div></div>
+
+<div id="confirm" class="sheet hidden" style="z-index:16"><div class="panel">
+  <h2>Confirm entry</h2><table class="sum" id="sumtbl"></table>
+  <div id="cerr" class="err hidden"></div>
+  <div class="btns"><button class="btn" id="cback">Edit</button><button class="btn p" id="csend">Save entry</button></div>
+</div></div>
+
+<div id="prod" class="sheet hidden"><div class="panel" style="padding-bottom:96px">
+  <h2 id="ptitle"></h2><div class="who" id="pbal"></div>
+  <div class="seg"><button id="pbtn_in">Stock In</button><button id="pbtn_out">Delivery</button></div>
+  <div id="phist"></div>
+  <div class="btns"><button class="btn" id="pclose">Close</button></div>
+</div></div>
+
+<div id="qsheet" class="sheet hidden" style="z-index:17"><div class="panel">
+  <h2>Waiting to sync</h2><div class="who">These are saved on this phone. They are sent to the Sheet automatically when the internet works.</div>
+  <div id="qlist" style="margin-top:10px"></div>
+  <div class="btns"><button class="btn" id="qclose">Close</button><button class="btn p" id="qsync">Sync now</button></div>
+</div></div>
+
+<div id="psheet" class="sheet hidden" style="z-index:18"><div class="panel">
+  <h2>PIN needed to sync</h2><div class="who" id="pmsg"></div>
+  <label for="spin">PIN</label><input id="spin" type="password" inputmode="numeric" autocomplete="off">
+  <div id="perr" class="err hidden"></div>
+  <div class="btns"><button class="btn" id="pcancel">Later</button><button class="btn p" id="pgo">Sync now</button></div>
+</div></div>
+
+<div id="rsheet" class="sheet hidden" style="z-index:12"><div class="panel">
+  <h2>Edit folder</h2><div class="who">Change the customer name. It changes on all this customer's deliveries. Stock does not change.</div>
+  <label for="rn">Customer name</label><input id="rn" autocomplete="off">
+  <div id="rpinwrap"><label for="rpin">PIN</label><input id="rpin" type="password" inputmode="numeric" autocomplete="off"></div>
+  <div id="rerr" class="err hidden"></div>
+  <div class="btns"><button class="btn" id="rcancel">Cancel</button><button class="btn p" id="rgo">Save</button></div>
+</div></div>
+
+<div id="dsheet" class="sheet hidden" style="z-index:16"><div class="panel">
+  <h2 id="dtitle"></h2><table class="sum" id="dtbl"></table>
+  <div class="who" id="dnote" style="margin-top:8px"></div>
+  <div id="dretwrap" class="hidden" style="margin-top:10px"><label style="display:flex;gap:10px;align-items:flex-start;font-size:15px;color:var(--ink);margin:0"><input type="checkbox" id="dret" checked style="width:auto;margin-top:4px"><span>Put these products back into Total Stock<br><small style="color:var(--mute)">Untick it if the customer really took them (stock stays reduced).</small></span></label></div>
+  <div id="dpinwrap"><label for="dpin">PIN</label><input id="dpin" type="password" inputmode="numeric" autocomplete="off"></div>
+  <div id="derr" class="err hidden"></div>
+  <div class="btns"><button class="btn" id="dcancel">Cancel</button><button class="btn p" id="dgo" style="background:var(--bad);border-color:var(--bad)">Yes, delete</button></div>
+</div></div>
+
+<div id="toast" class="hidden"></div>
+
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbwShbTdDlqjTcTxpE31K6ccft-L_Le_yH4Vznkfh1seHSdTTz8YlTfYwD23XbRiph3JLA/exec';
+const HOSTED = !(window.google && google.script && google.script.run);
+const $ = id => document.getElementById(id);
+const S = {token: null, user: '', tab: 'stock', d: {stock: [], stockIn: [], delivery: [], products: [], customers: []},
+  kind: null, reqId: null, edit: null, prod: null, cv: {name: null, date: null}, sel: {kind: null, ids: []}, unlocked: false,
+  q: [], offline: navigator.onLine === false, syncing: false, syncPin: ''};
+const IDLE_MS = 20 * 60 * 1000;
+const store = (() => { for (const st of ['localStorage', 'sessionStorage']) { try { const x = window[st]; x.setItem('_t', '1'); x.removeItem('_t'); return x; } catch (e) {} } return null; })();
+const sget = k => { try { return store ? store.getItem(k) : null; } catch (e) { return null; } };
+const sset = (k, v) => { try { if (store) store.setItem(k, String(v)); } catch (e) {} };
+const sclear = () => { try { if (store) ['tk', 'un', 'ts', 'dc'].forEach(k => store.removeItem(k)); } catch (e) {} };
+try { S.q = JSON.parse(sget('q') || '[]'); } catch (e) { S.q = []; }
+S.last = Date.now(); S.lastPing = 0;
+if (sget('tk') && (Date.now() - Number(sget('ts') || 0) < IDLE_MS || navigator.onLine === false)) { S.token = sget('tk'); S.user = sget('un') || ''; } else sclear();
+
+function call(action, payload) {
+  return new Promise((res, rej) => {
+    const done = r => {
+      if (S.token && action !== 'login' && action !== 'logout') { S.last = Date.now(); sset('ts', S.last); }
+      S.offline = false;
+      if (r && r.unlocked !== undefined) S.unlocked = !!r.unlocked;
+      if (r && r.ok === false) { const e = new Error(r.error); e.code = r.code; rej(e); } else res(r);
+    };
+    const net = () => { S.offline = true; renderBar(); rej(new Error('Network problem. Check your connection and try again.')); };
+    if (!HOSTED) { google.script.run.withSuccessHandler(done).withFailureHandler(net).api(action, S.token, payload || {}); return; }
+    if (!API_URL || /PASTE/.test(API_URL)) { rej(new Error('App not configured: put the Apps Script link in API_URL.')); return; }
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 30000);
+    fetch(API_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action: action, token: S.token, payload: payload || {}}), signal: ac.signal})
+      .then(r => r.json()).then(r => { clearTimeout(to); done(r); }).catch(() => { clearTimeout(to); net(); });
+  });
+}
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const vis = id => !$(id).classList.contains('hidden');
+const show = (id, on) => $(id).classList.toggle('hidden', !on);
+function toast(m) { const t = $('toast'); t.textContent = m; show('toast', true); setTimeout(() => show('toast', false), 3000); }
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
+function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+function authFail(e) { if (e.code === 'AUTH') { logout(true); return true; } return false; }
+const isNet = e => /^Network/.test(e.message);
+const key = s => String(s || '').trim().toLowerCase();
+const pkOf = (name, code) => key(name) + '|' + code;
+
+const saveQ = () => { sset('q', JSON.stringify(S.q, (k, v) => (k === 'sending' || k === 'pin') ? undefined : v)); inval(); };
+const pendingN = () => S.q.filter(o => o.status === 'pending').length;
+let VW = null; const inval = () => { VW = null; };
+function adj(v, name, code, unit, delta) {
+  let r = v.stock.find(x => pkOf(x.product_name, x.code) === pkOf(name, code));
+  if (!r) { r = {product_name: name, code: code, total_pcs: 0, total_cartoon: 0, total_packet: 0}; v.stock.push(r); }
+  r['total_' + unit] = +r['total_' + unit] + delta;
+}
+function applyOp(v, op) {
+  const lk = op.kind === 'in' ? 'stockIn' : 'delivery', s = op.kind === 'in' ? 1 : -1;
+  const rm = id => { const i = v[lk].findIndex(x => x.request_id === id); if (i > -1) v[lk].splice(i, 1); };
+  const undo = o => adj(v, o.product_name, o.code, o.unit, -s * parseFloat(o.quantity));
+  if (op.type === 'void') op.olds.forEach(o => { rm(o.request_id); undo(o); });
+  else { if (op.type === 'edit') { rm(op.target); undo(op.old); } v[lk].unshift(op.row); adj(v, op.row.product_name, op.row.code, op.row.unit, s * parseFloat(op.row.quantity)); }
+}
+function V() {
+  if (VW) return VW;
+  const v = {stock: S.d.stock.map(x => Object.assign({}, x)), stockIn: S.d.stockIn.slice(), delivery: S.d.delivery.slice()};
+  S.q.forEach(op => { if (op.status !== 'failed') applyOp(v, op); });
+  return VW = v;
+}
+const isFin = r => !(+r.total_pcs > 0 || +r.total_cartoon > 0 || +r.total_packet > 0);
+const mkRow = (f, rid) => Object.assign({request_id: rid, name_key: key(f.product_name), entered_by: S.user, pending: true, supplier: '', customer: ''}, f);
+
+function execOp(op) {
+  const pin = op.pin || (S.unlocked ? '' : S.syncPin);
+  if (op.type === 'add') return call(op.kind === 'in' ? 'stock_in' : 'delivery', Object.assign({}, op.payload, {request_id: op.rid, pin: pin}));
+  if (op.type === 'edit') return call('edit_entry', Object.assign({}, op.payload, {kind: op.kind, target_request_id: op.target, request_id: op.rid, pin: pin}));
+  return call('void_entry
