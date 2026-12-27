@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--bg:#fff;--card:#fff;--ink:#000;--mute:#444;--line:#cfcfcf;--acc:#5a2a47;--accink:#fff;--bad:#b00020;color-scheme:light}
+:root{--bg:#f7f5f7;--card:#fff;--ink:#211a20;--mute:#756b73;--line:#e7dfe5;--acc:#70405f;--accink:#fff;--bad:#b00020;color-scheme:light}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .hidden{display:none!important}
@@ -23,7 +23,7 @@ h1{font:600 22px Georgia,"Iowan Old Style",serif;margin:0}
 .bar{padding:0 16px 8px}
 .bar input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
 main{flex:1;overflow:auto;padding:4px 16px 96px}
-.row{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:8px}
+.row{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:9px;box-shadow:0 2px 8px rgba(45,25,40,.035)}
 .row .t{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .row .n{font:600 17px Georgia,serif}
 .code{color:var(--mute);font-size:14px}
@@ -42,8 +42,8 @@ main{flex:1;overflow:auto;padding:4px 16px 96px}
 .tick{color:var(--acc);font-weight:800}
 .dh{font-weight:700;margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--line)}
 .fab{position:fixed;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));background:var(--acc);color:var(--accink);border:0;border-radius:28px;padding:14px 20px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;background:none;border:0;padding:14px 2px;color:var(--mute);font-weight:600;font-size:12.5px;border-top:3px solid transparent}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;overflow-x:auto;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1 0 62px;background:none;border:0;padding:13px 2px;color:var(--mute);font-weight:650;font-size:11.5px;border-top:3px solid transparent}
 nav button.on{color:var(--acc);border-top-color:var(--acc)}
 .selbar{position:fixed;left:0;right:0;bottom:0;z-index:11;display:flex;gap:8px;align-items:center;background:#fff;border-top:2px solid var(--acc);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
 .selbar span{flex:1;font-weight:700}
@@ -77,6 +77,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .pend{background:#f6eef2;color:var(--acc);border:1px solid var(--acc);border-radius:6px;padding:0 6px;font-size:11px;font-weight:700;margin-left:6px}
 .ch{font:600 18px Georgia,serif;margin:6px 0 10px}
 #form{z-index:15}
+.pinfo{display:grid;grid-template-columns:112px 1fr;gap:12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fbf9fb;margin:12px 0}
+.pvisual{display:flex;flex-direction:column;align-items:center;gap:8px}.pvisual img{width:100%;height:118px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}#pimageempty{width:100%;height:118px;border:1px dashed #cbbbc7;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px;color:var(--mute)}#pimageempty small{font-size:11px}.uploadbtn{width:100%;text-align:center;padding:8px;font-size:12px;cursor:pointer}
+.pfields{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px}.pfields label{margin:0 0 3px;font-size:11px}.pfields input{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:13px}.pfields button{grid-column:1/-1;padding:9px;margin-top:3px}
+.reportbox,.notesbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}.reportbox input,.reportbox select,.notesbox input,.notesbox textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;margin:5px 0 10px;background:#fff}.noteitem{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}.noteitem p{white-space:pre-wrap;margin:7px 0}.noteactions{display:flex;gap:8px}.noteactions button{flex:1}
+@media(max-width:380px){.pinfo{grid-template-columns:90px 1fr;gap:8px}.pvisual img,#pimageempty{height:100px}.pfields{gap:5px}}
+
 </style>
 </head>
 <body>
@@ -104,6 +110,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <button data-tab="out">Delivery</button>
     <button data-tab="fin">Stock Out<span id="finc"></span></button>
     <button data-tab="cust">Customer</button>
+    <button data-tab="notes">Notes</button>
+    <button data-tab="report">Report</button>
   </nav>
 </div>
 
@@ -137,6 +145,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 <div id="prod" class="sheet hidden"><div class="panel" style="padding-bottom:96px">
   <h2 id="ptitle"></h2><div class="who" id="pbal"></div>
+  <div class="pinfo">
+    <div class="pvisual"><img id="pimage" alt="Product image" class="hidden"><div id="pimageempty">📦<small>Product image</small></div><label class="btn uploadbtn" for="pimagefile">Upload image</label><input id="pimagefile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden"></div>
+    <div class="pfields"><div><label>Pieces per Carton</label><input id="pd_pieces" placeholder="e.g. 960"></div><div><label>Design</label><input id="pd_design" placeholder="e.g. 4 designs"></div><div><label>Colour</label><input id="pd_colour" placeholder="e.g. 6 colours"></div><div><label>Product Type</label><input id="pd_type" placeholder="e.g. Perfume"></div><button class="btn p" id="pdetailsave">Save details</button></div>
+  </div>
   <div class="seg"><button id="pbtn_in">Stock In</button><button id="pbtn_out">Delivery</button></div>
   <div id="phist"></div>
   <div class="btns"><button class="btn" id="pclose">Close</button></div>
@@ -178,27 +190,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 const API_URL = 'https://script.google.com/macros/s/AKfycbwShbTdDlqjTcTxpE31K6ccft-L_Le_yH4Vznkfh1seHSdTTz8YlTfYwD23XbRiph3JLA/exec'; // hosted copy only: the Apps Script /exec link goes here
 const HOSTED = !(window.google && google.script && google.script.run);
 const $ = id => document.getElementById(id);
-
-// Show JavaScript startup errors on the login screen instead of silently doing nothing.
-window.addEventListener('error', function (event) {
-  const box = document.getElementById('lerr');
-  if (box) {
-    box.textContent = 'App error: ' + (event.message || 'JavaScript failed to start') +
-      (event.lineno ? ' (line ' + event.lineno + ')' : '');
-    box.classList.remove('hidden');
-  }
-});
-window.addEventListener('unhandledrejection', function (event) {
-  const box = document.getElementById('lerr');
-  if (box) {
-    const reason = event.reason;
-    box.textContent = 'App error: ' + (reason && reason.message ? reason.message : String(reason || 'Unknown error'));
-    box.classList.remove('hidden');
-  }
-});
-const S = {token: null, user: '', tab: 'stock', d: {stock: [], stockIn: [], delivery: [], products: [], customers: []},
+const S = {token: null, user: '', tab: 'stock', d: {stock: [], stockIn: [], delivery: [], products: [], customers: [], productDetails: [], productImages: [], notes: []},
   kind: null, reqId: null, edit: null, prod: null, cv: {name: null, date: null}, sel: {kind: null, ids: []}, unlocked: false,
-  q: [], offline: navigator.onLine === false, syncing: false, syncPin: ''};
+  q: [], offline: navigator.onLine === false, syncing: false, syncPin: '', noteEditId: null};
 const IDLE_MS = 20 * 60 * 1000; // login is asked again after 20 minutes without activity
 const store = (() => { for (const st of ['localStorage', 'sessionStorage']) { try { const x = window[st]; x.setItem('_t', '1'); x.removeItem('_t'); return x; } catch (e) {} } return null; })();
 const sget = k => { try { return store ? store.getItem(k) : null; } catch (e) { return null; } };
@@ -323,10 +317,6 @@ async function login() {
   } catch (e) { $('lerr').textContent = e.message; show('lerr', true); }
   b.disabled = false; b.textContent = 'Log in';
 }
-// Register the click and Enter handlers as soon as login() is defined.
-$('lbtn').addEventListener('click', login);
-$('lp').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
-
 function logout(expired) {
   if (S.token && !expired) call('logout').catch(() => {});
   S.token = null; S.unlocked = false; sclear(); clearSel();
@@ -347,7 +337,7 @@ async function load(silent) {
   if (!silent) { show('gerr', false); $('list').innerHTML = '<div class="empty"><span class="spin"></span>Loading</div>'; }
   try {
     const r = await call('bootstrap');
-    ['stock', 'stockIn', 'delivery', 'products', 'customers'].forEach(k => S.d[k] = r[k]);
+    ['stock', 'stockIn', 'delivery', 'products', 'customers', 'productDetails', 'productImages', 'notes'].forEach(k => S.d[k] = r[k] || []);
     sset('dc', JSON.stringify(S.d)); inval(); renderAll();
   } catch (e) {
     if (authFail(e) || silent || isNet(e) && S.d.stock.length) return;
@@ -406,15 +396,17 @@ function custHtml(q) {
 }
 function render() {
   const q = $('q').value.trim().toLowerCase(), T = S.tab, st = V().stock, fin = st.filter(isFin);
-  $('title').textContent = {stock: 'Total Stock', in: 'Stock In', out: 'Delivery', fin: 'Stock Out', cust: 'Customer'}[T];
+  $('title').textContent = {stock: 'Total Stock', in: 'Stock In', out: 'Delivery', fin: 'Stock Out', cust: 'Customer', notes:'Notes', report:'Daily Report'}[T];
   $('finc').textContent = fin.length ? ' (' + fin.length + ')' : '';
-  $('fab').classList.toggle('hidden', !(T === 'in' || T === 'out' || (T === 'cust' && S.cv.name)));
-  $('fab').textContent = {in: '+ Stock In', out: '+ Delivery', cust: '+ Add order'}[T] || '';
+  $('fab').classList.toggle('hidden', !(T === 'in' || T === 'out' || (T === 'cust' && S.cv.name) || T === 'notes'));
+  $('fab').textContent = {in: '+ Stock In', out: '+ Delivery', cust: '+ Add order', notes:'+ Add note'}[T] || '';
   let h = '', empty = '';
   if (T === 'stock' || T === 'fin') {
     h = st.filter(r => match(r, q) && (T === 'stock' || isFin(r))).map(prodCard).join('');
     empty = T === 'fin' ? 'Nothing is finished. Every product has stock.' : 'No stock yet. Add a Stock In entry to begin.';
   } else if (T === 'cust') { h = custHtml(q); empty = 'No customers yet. A folder appears when you save a Delivery with a customer name.'; }
+  else if (T === 'notes') { h = '<div class="notesbox"><b>Personal Notes</b><label for="ntitle">Title</label><input id="ntitle" placeholder="Note title"><label for="nbody">Details</label><textarea id="nbody" rows="3" placeholder="Write your note..."></textarea><button class="btn p" id="nsave">Save note</button></div>' + (S.d.notes||[]).filter(n => !q || (n.title+' '+n.body).toLowerCase().includes(q)).map(n => '<div class="noteitem"><b>'+esc(n.title||'Untitled')+'</b><p>'+esc(n.body)+'</p><div class="code">'+esc(n.updated_at||n.created_at||'')+'</div><div class="noteactions"><button class="btn" data-noteedit="'+esc(n.note_id)+'">Edit</button><button class="btn" data-notedel="'+esc(n.note_id)+'">Delete</button></div></div>').join(''); empty='No notes yet.'; }
+  else if (T === 'report') { h = '<div class="reportbox"><b>Save Daily Report PDF</b><label for="rdate">Report date</label><input type="date" id="rdate" value="'+today()+'"><label for="rfolder">Google Drive folder</label><select id="rfolder"><option value="">Loading folders…</option></select><button class="btn p" id="rsavepdf">Save PDF</button><div id="rresult" class="hint"></div></div>'; empty=''; setTimeout(loadReportFolders,0); }
   else {
     const rows = (T === 'in' ? V().stockIn : V().delivery).filter(r => match(r, q));
     h = (rows.length ? '<div class="hint">Tap an entry to select it, then Edit or Delete.</div>' : '') + rows.map(r => histRow(r, T)).join('');
@@ -433,9 +425,43 @@ function renderProd() {
   if (r) { $('ptitle').textContent = r.product_name + ' (' + r.code + ')'; $('pbal').textContent = 'Balance: ' + (+r.total_pcs) + ' pcs, ' + (+r.total_cartoon) + ' cartoon, ' + (+r.total_packet) + ' packet'; }
   $('pbtn_in').textContent = 'Stock In (' + prodRows('in').length + ')'; $('pbtn_out').textContent = 'Delivery (' + prodRows('out').length + ')';
   $('pbtn_in').classList.toggle('on', v === 'in'); $('pbtn_out').classList.toggle('on', v === 'out');
+  const keyp = S.prod.pk, det = (S.d.productDetails||[]).find(x => x.product_key === keyp) || {}, img = (S.d.productImages||[]).find(x => x.product_key === keyp);
+  $('pd_pieces').value = det.pieces_per_carton || ''; $('pd_design').value = det.design || ''; $('pd_colour').value = det.colour || ''; $('pd_type').value = det.product_type || '';
+  $('pimage').src = img ? img.image_url : ''; show('pimage', !!img); show('pimageempty', !img);
   if (!v) { $('phist').innerHTML = '<div class="empty">Choose Stock In or Delivery to see the dates.</div>'; return; }
   $('phist').innerHTML = prodRows(v).map(x => histRow(x, v)).join('') || '<div class="empty">No ' + (v === 'in' ? 'Stock In' : 'Delivery') + ' entries for this product.</div>';
 }
+
+async function saveProductDetails() {
+  const r=V().stock.find(x=>pkOf(x.product_name,x.code)===S.prod.pk); if(!r)return;
+  try { const out=await call('save_product_details',{product_name:r.product_name,code:r.code,pieces_per_carton:$('pd_pieces').value,design:$('pd_design').value,colour:$('pd_colour').value,product_type:$('pd_type').value});
+    const d=out.details, obj={product_key:d[0],product_name:d[1],code:d[2],pieces_per_carton:d[3],design:d[4],colour:d[5],product_type:d[6],updated_at:d[7],updated_by:d[8]};
+    S.d.productDetails=S.d.productDetails.filter(x=>x.product_key!==obj.product_key); S.d.productDetails.push(obj); sset('dc',JSON.stringify(S.d)); toast('Product details saved.');
+  } catch(e){if(!authFail(e))toast(e.message);}
+}
+async function uploadProductImage(file) {
+  const r=V().stock.find(x=>pkOf(x.product_name,x.code)===S.prod.pk); if(!r||!file)return;
+  if(file.size>3.5*1024*1024){toast('Choose an image under 3.5 MB.');return;}
+  const reader=new FileReader(); reader.onload=async()=>{try{const out=await call('upload_product_image',{product_name:r.product_name,code:r.code,data_url:reader.result}); S.d.productImages=S.d.productImages.filter(x=>x.product_key!==S.prod.pk); S.d.productImages.push(out.image); sset('dc',JSON.stringify(S.d)); renderProd(); toast('Product image saved.');}catch(e){if(!authFail(e))toast(e.message);}}; reader.readAsDataURL(file);
+}
+async function loadReportFolders(){
+  const sel=$('rfolder'); if(!sel||S.tab!=='report')return;
+  try{const r=await call('list_drive_folders'); sel.innerHTML='<option value="">Select a Drive folder</option>'+r.folders.map(f=>'<option value="'+esc(f.id)+'">'+esc(f.name)+'</option>').join(''); if(!r.folders.length)sel.innerHTML='<option value="">No folders found in My Drive root</option>';}
+  catch(e){sel.innerHTML='<option value="">Could not load folders</option>'; const rr=$('rresult');if(rr)rr.textContent=e.message;}
+}
+async function saveReportPdf(){
+  const b=$('rsavepdf'), out=$('rresult'); if(!b||!out)return; if(!$('rfolder').value){out.textContent='Select a Drive folder first.';return;}
+  b.disabled=true; b.textContent='Saving…'; out.textContent='';
+  try{const r=await call('save_daily_report',{date:$('rdate').value,folder_id:$('rfolder').value});out.innerHTML='PDF Save Hoise: <a href="'+esc(r.url)+'" target="_blank" rel="noopener">'+esc(r.name)+'</a>';}
+  catch(e){if(!authFail(e))out.textContent=e.message;}
+  b.disabled=false;b.textContent='Save PDF';
+}
+async function loadNotes(){try{const r=await call('notes_list');S.d.notes=r.notes;sset('dc',JSON.stringify(S.d));render();}catch(e){if(!authFail(e))toast(e.message);}}
+async function saveNote(id){
+  try{const r=await call('note_save',{note_id:id||'',title:$('ntitle').value,body:$('nbody').value});S.d.notes=r.notes;S.noteEditId=null;sset('dc',JSON.stringify(S.d));render();toast('Note saved.');}
+  catch(e){if(!authFail(e))toast(e.message);}
+}
+async function deleteNote(id){if(!confirm('Delete this note?'))return;try{const r=await call('note_delete',{note_id:id});S.d.notes=r.notes;sset('dc',JSON.stringify(S.d));render();toast('Note deleted.');}catch(e){if(!authFail(e))toast(e.message);}}
 
 /* ---- Select / edit / delete (all work offline) ---- */
 function updSel() { const n = S.sel.ids.length; show('selbar', n > 0); $('selcnt').textContent = n + ' selected'; show('selEdit', n === 1); renderAll(); }
@@ -596,14 +622,17 @@ function onListClick(e) {
   const dt = e.target.closest('[data-date]'); if (dt) { S.cv.date = dt.dataset.date; clearSel(); return; }
   const p = e.target.closest('[data-pk]'); if (p) openProduct(p.dataset.pk);
 }
+$('lbtn').onclick = login;
+$('lp').onkeydown = e => { if (e.key === 'Enter') login(); };
 $('logout').onclick = () => logout(false);
 $('refresh').onclick = () => { load(); syncQueue(); };
 $('q').oninput = render;
+$('list').addEventListener('click', e => { if(e.target.closest('#nsave')) saveNote(S.noteEditId); const ed=e.target.closest('[data-noteedit]'); if(ed){const n=S.d.notes.find(x=>x.note_id===ed.dataset.noteedit);if(n){$('ntitle').value=n.title;$('nbody').value=n.body; S.noteEditId=n.note_id;}} const del=e.target.closest('[data-notedel]');if(del)deleteNote(del.dataset.notedel); if(e.target.closest('#rsavepdf'))saveReportPdf(); });
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
-  S.tab = b.dataset.tab; S.cv = {name: null, date: null}; $('q').value = ''; clearSel();
+  S.tab = b.dataset.tab; S.cv = {name: null, date: null}; $('q').value = ''; clearSel(); if(S.tab==='notes')loadNotes();
 });
-$('fab').onclick = () => { if (S.tab === 'cust') { const c = custMap()[S.cv.name]; openForm({kind: 'out', customer: c ? c.name : '', date: S.cv.date}); } else openForm({kind: S.tab}); };
+$('fab').onclick = () => { if(S.tab==='notes'){ S.noteEditId=null; $('ntitle').value=''; $('nbody').value=''; $('ntitle').focus(); return; } if (S.tab === 'cust') { const c = custMap()[S.cv.name]; openForm({kind: 'out', customer: c ? c.name : '', date: S.cv.date}); } else openForm({kind: S.tab}); };
 $('fname').oninput = autofill; $('fname').onchange = autofill;
 $('fcancel').onclick = () => show('form', false);
 $('freview').onclick = review;
@@ -612,6 +641,7 @@ $('csend').onclick = send;
 $('list').onclick = onListClick; $('phist').onclick = onListClick;
 $('pbtn_in').onclick = () => { S.prod.view = 'in'; renderProd(); };
 $('pbtn_out').onclick = () => { S.prod.view = 'out'; renderProd(); };
+$('pdetailsave').onclick = saveProductDetails; $('pimagefile').onchange = e => uploadProductImage(e.target.files && e.target.files[0]);
 $('pclose').onclick = () => { show('prod', false); clearSel(); };
 $('selX').onclick = clearSel;
 $('selEdit').onclick = () => { const r = selRows()[0]; if (r) openForm({kind: S.sel.kind, edit: r}); };
