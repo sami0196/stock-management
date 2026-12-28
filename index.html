@@ -78,10 +78,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .ch{font:600 18px Georgia,serif;margin:6px 0 10px}
 #form{z-index:15}
 .pinfo{display:grid;grid-template-columns:112px 1fr;gap:12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fbf9fb;margin:12px 0}
-.pvisual{display:flex;flex-direction:column;align-items:center;gap:8px}.pvisual img{width:100%;height:118px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}#pimageempty{width:100%;height:118px;border:1px dashed #cbbbc7;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px;color:var(--mute)}#pimageempty small{font-size:11px}.uploadbtn{width:100%;text-align:center;padding:8px;font-size:12px;cursor:pointer}
+
 .pfields{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px}.pfields label{margin:0 0 3px;font-size:11px}.pfields input{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:13px}.pfields button{grid-column:1/-1;padding:9px;margin-top:3px}
 .reportbox,.notesbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}.reportbox input,.reportbox select,.notesbox input,.notesbox textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;margin:5px 0 10px;background:#fff}.noteitem{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}.noteitem p{white-space:pre-wrap;margin:7px 0}.noteactions{display:flex;gap:8px}.noteactions button{flex:1}
-@media(max-width:380px){.pinfo{grid-template-columns:90px 1fr;gap:8px}.pvisual img,#pimageempty{height:100px}.pfields{gap:5px}}
+@media(max-width:380px){.pinfo{grid-template-columns:1fr;gap:8px}.pfields{gap:5px}}
 
 </style>
 </head>
@@ -146,12 +146,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <div id="prod" class="sheet hidden"><div class="panel" style="padding-bottom:96px">
   <h2 id="ptitle"></h2><div class="who" id="pbal"></div>
   <div class="pinfo">
-    <div class="pvisual"><img id="pimage" alt="Product image" class="hidden"><div id="pimageempty">📦<small>Product image</small></div><label class="btn uploadbtn" for="pimagefile">Upload image</label><input id="pimagefile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden"></div>
-    <div class="pfields"><div><label>Pieces per Carton</label><input id="pd_pieces" placeholder="e.g. 960"></div><div><label>Design</label><input id="pd_design" placeholder="e.g. 4 designs"></div><div><label>Colour</label><input id="pd_colour" placeholder="e.g. 6 colours"></div><div><label>Product Type</label><input id="pd_type" placeholder="e.g. Perfume"></div><button class="btn p" id="pdetailsave">Save details</button></div>
+    <div class="pfields" style="grid-column:1/-1"><div><label>Pieces per Carton</label><input id="pd_pieces" placeholder="e.g. 960"></div><div><label>Design</label><input id="pd_design" placeholder="e.g. 4 designs"></div><div><label>Colour</label><input id="pd_colour" placeholder="e.g. 6 colours"></div><div><label>Product Type</label><input id="pd_type" placeholder="e.g. Perfume"></div><button class="btn p" id="pdetailsave">Save details</button></div>
   </div>
   <div class="seg"><button id="pbtn_in">Stock In</button><button id="pbtn_out">Delivery</button></div>
   <div id="phist"></div>
-  <div id="pdeletewrap" class="hidden" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)"><div class="hint">Delete is allowed only when this product has no Stock In or Delivery entries. Its product details, image and stock adjustment history will also be deleted.</div><button class="btn" id="pdelete" style="width:100%;color:var(--bad);border-color:var(--bad)">Delete Product</button></div>
+  <div id="pdeletewrap" class="hidden" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)"><div class="hint">Delete is allowed only when this product has no Stock In or Delivery entries. Its product details and stock adjustment history will also be deleted.</div><button class="btn" id="pdelete" style="width:100%;color:var(--bad);border-color:var(--bad)">Delete Product</button></div>
   <div class="btns"><button class="btn" id="pclose">Close</button></div>
 </div></div>
 
@@ -193,7 +192,7 @@ const HOSTED = !(window.google && google.script && google.script.run);
 const $ = id => document.getElementById(id);
 const S = {token: null, user: '', tab: 'stock', d: {stock: [], stockIn: [], delivery: [], products: [], customers: [], productDetails: [], productImages: [], notes: []},
   kind: null, reqId: null, edit: null, prod: null, cv: {name: null, date: null}, sel: {kind: null, ids: []}, unlocked: false,
-  q: [], offline: navigator.onLine === false, syncing: false, syncPin: '', noteEditId: null, notePin: '', notesUnlocked: false};
+  q: [], offline: navigator.onLine === false, syncing: false, syncPin: '', noteEditId: null, notesUnlocked: false, notesServerUnlocked: false, notesSyncing: false};
 const IDLE_MS = 20 * 60 * 1000; // login is asked again after 20 minutes without activity
 const store = (() => { for (const st of ['localStorage', 'sessionStorage']) { try { const x = window[st]; x.setItem('_t', '1'); x.removeItem('_t'); return x; } catch (e) {} } return null; })();
 const sget = k => { try { return store ? store.getItem(k) : null; } catch (e) { return null; } };
@@ -321,17 +320,16 @@ async function login() {
 }
 function logout(expired) {
   if (S.token && !expired) call('logout').catch(() => {});
-  S.token = null; S.unlocked = false; S.notePin = ''; S.notesUnlocked = false; S.d.notes = []; sclear(); clearSel();
+  S.token = null; S.unlocked = false; S.notesUnlocked = false; S.notesServerUnlocked = false; sclear(); clearSel();
   ['form', 'confirm', 'prod', 'qsheet', 'psheet', 'dsheet'].forEach(i => show(i, false)); show('qbar', false);
   show('app', false); show('login', true);
   if (expired) { $('lerr').textContent = 'Logged out after 20 minutes without activity. Please log in again.' + (S.q.length ? ' Your waiting entries are safe and will sync after login.' : ''); show('lerr', true); }
 }
 function enter() {
-  S.notePin = ''; S.notesUnlocked = false; S.d.notes = [];
   S.last = S.lastPing = Date.now(); sset('ts', S.last);
   show('login', false); show('app', true); $('who').textContent = 'Signed in as ' + S.user; renderBar();
   let c = null; try { c = JSON.parse(sget('dc') || 'null'); } catch (e) {}
-  if (c) { Object.assign(S.d, c); S.d.notes = []; inval(); renderAll(); load(true); } else load();
+  if (c) { Object.assign(S.d, c); inval(); renderAll(); load(true); } else load();
   syncQueue();
 }
 
@@ -340,7 +338,7 @@ async function load(silent) {
   if (!silent) { show('gerr', false); $('list').innerHTML = '<div class="empty"><span class="spin"></span>Loading</div>'; }
   try {
     const r = await call('bootstrap');
-    ['stock', 'stockIn', 'delivery', 'products', 'customers', 'productDetails', 'productImages'].forEach(k => S.d[k] = r[k] || []); S.d.notes = [];
+    ['stock', 'stockIn', 'delivery', 'products', 'customers', 'productDetails', 'productImages', 'notes'].forEach(k => S.d[k] = r[k] || []);
     sset('dc', JSON.stringify(S.d)); inval(); renderAll();
   } catch (e) {
     if (authFail(e) || silent || isNet(e) && S.d.stock.length) return;
@@ -401,14 +399,18 @@ function render() {
   const q = $('q').value.trim().toLowerCase(), T = S.tab, st = V().stock, fin = st.filter(isFin);
   $('title').textContent = {stock: 'Total Stock', in: 'Stock In', out: 'Delivery', fin: 'Stock Out', cust: 'Customer', notes:'Notes', report:'Daily Report'}[T];
   $('finc').textContent = fin.length ? ' (' + fin.length + ')' : '';
-  $('fab').classList.toggle('hidden', !(T === 'in' || T === 'out' || (T === 'cust' && S.cv.name) || (T === 'notes' && S.notesUnlocked)));
+  $('fab').classList.toggle('hidden', !(T === 'in' || T === 'out' || (T === 'cust' && S.cv.name) || T === 'notes'));
   $('fab').textContent = {in: '+ Stock In', out: '+ Delivery', cust: '+ Add order', notes:'+ Add note'}[T] || '';
   let h = '', empty = '';
   if (T === 'stock' || T === 'fin') {
     h = st.filter(r => match(r, q) && (T === 'stock' || isFin(r))).map(prodCard).join('');
     empty = T === 'fin' ? 'Nothing is finished. Every product has stock.' : 'No stock yet. Add a Stock In entry to begin.';
   } else if (T === 'cust') { h = custHtml(q); empty = 'No customers yet. A folder appears when you save a Delivery with a customer name.'; }
-  else if (T === 'notes') { if (!S.notesUnlocked) { h = '<div class="notesbox"><b>🔒 Notes Locked</b><p>নোট দেখতে ৪ সংখ্যার PIN দিন।</p><label for="notepin">Notes PIN</label><input id="notepin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Enter PIN"><button class="btn p" id="noteunlock">Unlock Notes</button><div id="notePinErr" class="hint"></div></div>'; empty=''; } else { h = '<div class="notesbox"><b>Personal Notes</b><label for="ntitle">Title</label><input id="ntitle" placeholder="Note title"><label for="nbody">Details</label><textarea id="nbody" rows="3" placeholder="Write your note..."></textarea><button class="btn p" id="nsave">Save note</button><button class="btn" id="notelock" style="margin-left:8px">Lock Notes</button></div>' + (S.d.notes||[]).filter(n => !q || (n.title+' '+n.body).toLowerCase().includes(q)).map(n => '<div class="noteitem"><b>'+esc(n.title||'Untitled')+'</b><p>'+esc(n.body)+'</p><div class="code">'+esc(n.updated_at||n.created_at||'')+'</div><div class="noteactions"><button class="btn" data-noteedit="'+esc(n.note_id)+'">Edit</button><button class="btn" data-notedel="'+esc(n.note_id)+'">Delete</button></div></div>').join(''); } empty='No notes yet.'; }
+  else if (T === 'notes') {
+    const ready = S.notesUnlocked;
+    h = ready ? '<div class="notesbox"><b>Personal Notes</b><div class="hint">'+(S.offline?'Offline · changes will sync when internet returns':(S.notesSyncing?'Syncing notes…':'Notes are cached on this device'))+'</div><label for="ntitle">Title</label><input id="ntitle" placeholder="Note title"><label for="nbody">Details</label><textarea id="nbody" rows="3" placeholder="Write your note..."></textarea><button class="btn p" id="nsave">Save note</button></div>' + (S.d.notes||[]).filter(n => !q || (n.title+' '+n.body).toLowerCase().includes(q)).map(n => '<div class="noteitem"><b>'+esc(n.title||'Untitled')+'</b><p>'+esc(n.body)+'</p><div class="code">'+esc(n.updated_at||n.created_at||'')+' · Created by: '+esc(n.created_by||n.updated_by||'Unknown')+' · Updated by: '+esc(n.updated_by||'Unknown')+(n._pending?' · Pending sync':'')+'</div><div class="noteactions"><button class="btn" data-noteedit="'+esc(n.note_id)+'">Edit</button><button class="btn" data-notedel="'+esc(n.note_id)+'">Delete</button></div></div>').join('') : '<div class="notesbox"><b>Notes locked</b><p>'+(S.offline?'Enter your Notes PIN to open the Notes saved on this phone.':'Enter your Notes PIN to download and open your Notes.')+'</p><button class="btn p" id="notesunlock">Unlock Notes</button></div>';
+    empty='No notes yet.';
+  }
   else if (T === 'report') { h = '<div class="reportbox"><b>Save Daily Report PDF</b><label for="rdate">Report date</label><input type="date" id="rdate" value="'+today()+'"><label for="rfolder">Google Drive folder</label><select id="rfolder"><option value="">Loading folders…</option></select><button class="btn p" id="rsavepdf">Save PDF</button><div id="rresult" class="hint"></div></div>'; empty=''; setTimeout(loadReportFolders,0); }
   else {
     const rows = (T === 'in' ? V().stockIn : V().delivery).filter(r => match(r, q));
@@ -429,15 +431,8 @@ function renderProd() {
   $('pbtn_in').textContent = 'Stock In (' + prodRows('in').length + ')'; $('pbtn_out').textContent = 'Delivery (' + prodRows('out').length + ')';
   show('pdeletewrap', S.prod.fromTab === 'stock');
   $('pbtn_in').classList.toggle('on', v === 'in'); $('pbtn_out').classList.toggle('on', v === 'out');
-  const keyp = S.prod.pk, det = (S.d.productDetails||[]).find(x => sameProduct(x, r.product_name, r.code) || x.product_key === keyp) || {}, img = (S.d.productImages||[]).find(x => sameProduct(x, r.product_name, r.code) || x.product_key === keyp);
+  const keyp = S.prod.pk, det = (S.d.productDetails||[]).find(x => sameProduct(x, r.product_name, r.code) || x.product_key === keyp) || {};
   $('pd_pieces').value = det.pieces_per_carton || ''; $('pd_design').value = det.design || ''; $('pd_colour').value = det.colour || ''; $('pd_type').value = det.product_type || '';
-  const pimg = $('pimage');
-  pimg.onerror = () => { show('pimage', false); show('pimageempty', true); $('pimageempty').innerHTML = '📦<small>Image unavailable — upload again</small>'; };
-  if (img) {
-    $('pimageempty').innerHTML = '📦<small>Product image</small>';
-    pimg.src = img.image_url || (img.file_id ? 'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(img.file_id) : '');
-  } else { pimg.removeAttribute('src'); }
-  show('pimage', !!img); show('pimageempty', !img);
   if (!v) { $('phist').innerHTML = '<div class="empty">Choose Stock In or Delivery to see the dates.</div>'; return; }
   $('phist').innerHTML = prodRows(v).map(x => histRow(x, v)).join('') || '<div class="empty">No ' + (v === 'in' ? 'Stock In' : 'Delivery') + ' entries for this product.</div>';
 }
@@ -448,11 +443,6 @@ async function saveProductDetails() {
     const d=out.details, obj={product_key:d[0],product_name:d[1],code:d[2],pieces_per_carton:d[3],design:d[4],colour:d[5],product_type:d[6],updated_at:d[7],updated_by:d[8]};
     S.d.productDetails=S.d.productDetails.filter(x=>x.product_key!==obj.product_key); S.d.productDetails.push(obj); sset('dc',JSON.stringify(S.d)); toast('Product details saved.');
   } catch(e){if(!authFail(e))toast(e.message);}
-}
-async function uploadProductImage(file) {
-  const r=V().stock.find(x=>pkOf(x.product_name,x.code)===S.prod.pk); if(!r||!file)return;
-  if(file.size>3.5*1024*1024){toast('Choose an image under 3.5 MB.');return;}
-  const reader=new FileReader(); reader.onload=async()=>{const preview=reader.result; $('pimage').src=preview; show('pimage',true); show('pimageempty',false); try{const out=await call('upload_product_image',{product_name:r.product_name,code:r.code,data_url:preview}); S.d.productImages=S.d.productImages.filter(x=>x.product_key!==S.prod.pk); S.d.productImages.push(out.image); sset('dc',JSON.stringify(S.d)); renderProd(); toast('Product image saved.');}catch(e){if(!authFail(e))toast(e.message);}}; reader.readAsDataURL(file);
 }
 async function deleteProduct() {
   if (S.prod.fromTab !== 'stock') return;
@@ -489,13 +479,60 @@ async function saveReportPdf(){
   catch(e){if(!authFail(e))out.textContent=e.message;}
   b.disabled=false;b.textContent='Save PDF';
 }
-async function loadNotes(pin){try{const r=await call('notes_list',{pin:pin});S.notePin=pin;S.notesUnlocked=true;S.d.notes=r.notes||[];render();}catch(e){S.notePin='';S.notesUnlocked=false;S.d.notes=[];render();const er=$('notePinErr');if(er)er.textContent=e.message;if(!authFail(e)){} }}
-function lockNotes(){S.notePin='';S.notesUnlocked=false;S.d.notes=[];S.noteEditId=null;render();}
-async function saveNote(id){
-  try{const r=await call('note_save',{pin:S.notePin,note_id:id||'',title:$('ntitle').value,body:$('nbody').value});S.d.notes=r.notes;S.noteEditId=null;render();toast('Note saved.');}
+const noteCacheKey = () => 'notes_cache_' + encodeURIComponent(String(S.user||'').toLowerCase());
+const noteQueueKey = () => 'notes_queue_' + encodeURIComponent(String(S.user||'').toLowerCase());
+const notePinKey = () => 'notes_pin_verifier_' + encodeURIComponent(String(S.user||'').toLowerCase());
+function saveNotesLocal(){sset(noteCacheKey(),JSON.stringify(S.d.notes||[]));}
+function saveNotesQueue(){sset(noteQueueKey(),JSON.stringify(S.notesQueue||[]));}
+function loadNotesQueue(){try{S.notesQueue=JSON.parse(sget(noteQueueKey())||'[]');}catch(e){S.notesQueue=[];}}
+function mergePendingNotes(){const m=new Map((S.d.notes||[]).map(n=>[n.note_id,n]));(S.notesQueue||[]).filter(o=>o.type==='save'&&o.note).forEach(o=>m.set(o.note.note_id,o.note));S.d.notes=Array.from(m.values()).sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')));}
+function b64bytes(b){return btoa(String.fromCharCode(...new Uint8Array(b)));}
+async function makePinHash(pin,salt){const enc=new TextEncoder(),key=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:Uint8Array.from(atob(salt),c=>c.charCodeAt(0)),iterations:120000,hash:'SHA-256'},key,256);return b64bytes(bits);}
+async function storeNotesPin(pin){const salt=b64bytes(crypto.getRandomValues(new Uint8Array(16)));const hash=await makePinHash(pin,salt);sset(notePinKey(),JSON.stringify({salt:salt,hash:hash}));}
+async function verifyLocalNotesPin(pin){try{const v=JSON.parse(sget(notePinKey())||'null');if(!v)return false;return (await makePinHash(pin,v.salt))===v.hash;}catch(e){return false;}}
+async function unlockNotes(){
+  const pin=prompt('Notes PIN দিন:');if(pin===null)return;
+  if(navigator.onLine===false||S.offline){if(!(await verifyLocalNotesPin(pin))){toast(sget(notePinKey())?'Wrong Notes PIN.':'এই ফোনে Notes-এর কপি নেই। আগে অনলাইনে Notes খুলুন।');return;}S.notesUnlocked=true;loadNotesQueue();render();toast('Offline Notes opened.');return;}
+  try{await call('notes_unlock',{pin:pin});await storeNotesPin(pin);S.notesServerUnlocked=true;S.notesUnlocked=true;loadNotesQueue();const r=await call('notes_list');S.d.notes=r.notes||[];mergePendingNotes();saveNotesLocal();sset('dc',JSON.stringify(S.d));render();await syncNotesQueue(pin);}
   catch(e){if(!authFail(e))toast(e.message);}
 }
-async function deleteNote(id){if(!confirm('Delete this note?'))return;try{const r=await call('note_delete',{pin:S.notePin,note_id:id});S.d.notes=r.notes;render();toast('Note deleted.');}catch(e){if(!authFail(e))toast(e.message);}}
+async function loadNotes(){
+  loadNotesQueue();let cached=null;try{cached=JSON.parse(sget(noteCacheKey())||'null');}catch(e){}
+  if(cached){S.d.notes=cached;}
+  if(S.notesUnlocked){render();if(navigator.onLine!==false){await refreshNotesFromServer();await syncNotesQueue();}return;}
+  if(cached){render();}else{S.d.notes=[];render();}
+  if(navigator.onLine!==false){
+    // A local verifier allows the user to unlock offline later; it is never the raw PIN.
+    if(!cached)toast('প্রথমবার Notes খুলতে Internet এবং PIN লাগবে।');
+  }else if(!cached)toast('এই ফোনে Notes-এর কপি নেই। আগে অনলাইনে Notes খুলুন।');
+}
+async function refreshNotesFromServer(){
+  if(!S.notesUnlocked||navigator.onLine===false)return;
+  try{const r=await call('notes_list');S.d.notes=r.notes||[];mergePendingNotes();saveNotesLocal();render();}
+  catch(e){if(e.code==='NOTES_PIN'){const p=prompt('Notes refresh করার জন্য Notes PIN দিন:');if(p===null)return;try{await call('notes_unlock',{pin:p});await storeNotesPin(p);S.notesServerUnlocked=true;const r=await call('notes_list');S.d.notes=r.notes||[];mergePendingNotes();saveNotesLocal();render();}catch(err){if(!authFail(err))toast(err.message);}}else if(!isNet(e)&&!authFail(e))toast(e.message);}
+}
+async function syncNotesQueue(pin){
+  if(S.notesSyncing||!S.notesUnlocked||navigator.onLine===false)return;
+  loadNotesQueue();if(!S.notesQueue.length)return;S.notesSyncing=true;render();
+  try{
+    if(pin){await call('notes_unlock',{pin:pin});S.notesServerUnlocked=true;}
+    for(let i=0;i<S.notesQueue.length;){const op=S.notesQueue[i];
+      try{if(op.type==='save'){const r=await call('note_save',op.note);S.d.notes=r.notes||S.d.notes;}else{const r=await call('note_delete',{note_id:op.note_id});S.d.notes=r.notes||S.d.notes;}S.notesQueue.splice(i,1);saveNotesQueue();mergePendingNotes();saveNotesLocal();}
+      catch(e){if(e.code==='NOTES_PIN'){const p=prompt('Pending Notes Sync করার জন্য Notes PIN দিন:');if(p===null)break;await call('notes_unlock',{pin:p});await storeNotesPin(p);S.notesServerUnlocked=true;continue;}if(isNet(e))break;op.error=e.message;saveNotesQueue();break;}
+    }
+  }finally{S.notesSyncing=false;saveNotesLocal();render();}
+}
+async function saveNote(id){
+  const title=$('ntitle').value.trim(),body=$('nbody').value.trim();if(!title&&!body){toast('Write a title or note first.');return;}
+  const old=(S.d.notes||[]).find(n=>n.note_id===id),now=new Date().toISOString();const note={note_id:id||newId(),title:title,body:body,created_at:old?old.created_at:now,updated_at:now,created_by:old?(old.created_by||old.updated_by||S.user):S.user,updated_by:S.user,_pending:true};
+  const idx=S.d.notes.findIndex(n=>n.note_id===note.note_id);if(idx>=0)S.d.notes[idx]=note;else S.d.notes.unshift(note);S.noteEditId=null;saveNotesLocal();render();
+  if(navigator.onLine!==false&&S.notesServerUnlocked&&!(S.notesQueue||[]).length){try{const r=await call('note_save',note);S.d.notes=r.notes||S.d.notes;saveNotesLocal();sset('dc',JSON.stringify(S.d));render();toast('Note saved.');return;}catch(e){if(!isNet(e)){if(!authFail(e))toast(e.message);return;}}}
+  loadNotesQueue();S.notesQueue.push({type:'save',note:note});saveNotesQueue();toast('Note এই ফোনে সেভ হয়েছে; Internet এলে Sync হবে।');if(navigator.onLine!==false)syncNotesQueue();
+}
+async function deleteNote(id){if(!confirm('Delete this note?'))return;const n=S.d.notes.find(x=>x.note_id===id);S.d.notes=S.d.notes.filter(x=>x.note_id!==id);saveNotesLocal();render();
+  if(navigator.onLine!==false&&S.notesServerUnlocked&&!(S.notesQueue||[]).length){try{const r=await call('note_delete',{note_id:id});S.d.notes=r.notes||S.d.notes;saveNotesLocal();render();toast('Note deleted.');return;}catch(e){if(!isNet(e)){if(!authFail(e))toast(e.message);return;}}}
+  loadNotesQueue();S.notesQueue.push({type:'delete',note_id:id});saveNotesQueue();toast('Delete এই ফোনে সেভ হয়েছে; Internet এলে Sync হবে।');if(navigator.onLine!==false)syncNotesQueue();
+}
 
 /* ---- Select / edit / delete (all work offline) ---- */
 function updSel() { const n = S.sel.ids.length; show('selbar', n > 0); $('selcnt').textContent = n + ' selected'; show('selEdit', n === 1); renderAll(); }
@@ -642,7 +679,7 @@ setInterval(idleCheck, 30000);
 setInterval(() => { if (S.token && pendingN() && !S.syncing) syncQueue(); }, 15000);
 document.addEventListener('visibilitychange', idleCheck);
 ['click', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, touch, {passive: true}));
-window.addEventListener('online', () => { S.offline = false; renderBar(); if (S.token) { syncQueue(); load(true); } });
+window.addEventListener('online', () => { S.offline = false; renderBar(); if (S.token) { syncQueue(); load(true); if(S.tab==='notes'&&S.notesUnlocked){refreshNotesFromServer();syncNotesQueue();} } });
 window.addEventListener('offline', () => { S.offline = true; renderBar(); });
 if (HOSTED && 'serviceWorker' in navigator && location.protocol.indexOf('http') === 0) navigator.serviceWorker.register('sw.js').catch(() => {});
 
@@ -661,13 +698,12 @@ $('lp').onkeydown = e => { if (e.key === 'Enter') login(); };
 $('logout').onclick = () => logout(false);
 $('refresh').onclick = () => { load(); syncQueue(); };
 $('q').oninput = render;
-$('list').addEventListener('keydown', e => { if(e.target && e.target.id==='notepin' && e.key==='Enter'){e.preventDefault();const b=$('noteunlock');if(b)b.click();} });
-$('list').addEventListener('click', e => { if(e.target.closest('#noteunlock')) { const pin=$('notepin').value.trim(); if(!/^\d{4}$/.test(pin)){const er=$('notePinErr');if(er)er.textContent='৪ সংখ্যার PIN দিন।';return;} loadNotes(pin); } if(e.target.closest('#notelock')) lockNotes(); if(e.target.closest('#nsave')) saveNote(S.noteEditId); const ed=e.target.closest('[data-noteedit]'); if(ed){const n=S.d.notes.find(x=>x.note_id===ed.dataset.noteedit);if(n){$('ntitle').value=n.title;$('nbody').value=n.body; S.noteEditId=n.note_id;}} const del=e.target.closest('[data-notedel]');if(del)deleteNote(del.dataset.notedel); if(e.target.closest('#rsavepdf'))saveReportPdf(); });
+$('list').addEventListener('click', e => { if(e.target.closest('#notesunlock')) unlockNotes(); if(e.target.closest('#nsave')) saveNote(S.noteEditId); const ed=e.target.closest('[data-noteedit]'); if(ed){const n=S.d.notes.find(x=>x.note_id===ed.dataset.noteedit);if(n){$('ntitle').value=n.title;$('nbody').value=n.body; S.noteEditId=n.note_id;}} const del=e.target.closest('[data-notedel]');if(del)deleteNote(del.dataset.notedel); if(e.target.closest('#rsavepdf'))saveReportPdf(); });
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
-  if(S.tab==='notes' && b.dataset.tab!=='notes') lockNotes(); S.tab = b.dataset.tab; S.cv = {name: null, date: null}; $('q').value = ''; clearSel(); if(S.tab==='notes'){S.notesUnlocked=false;S.notePin='';S.d.notes=[];render();}
+  S.tab = b.dataset.tab; S.cv = {name: null, date: null}; $('q').value = ''; clearSel(); if(S.tab==='notes')loadNotes();
 });
-$('fab').onclick = () => { if(S.tab==='notes' && S.notesUnlocked){ S.noteEditId=null; $('ntitle').value=''; $('nbody').value=''; $('ntitle').focus(); return; } if (S.tab === 'cust') { const c = custMap()[S.cv.name]; openForm({kind: 'out', customer: c ? c.name : '', date: S.cv.date}); } else openForm({kind: S.tab}); };
+$('fab').onclick = () => { if(S.tab==='notes'){ S.noteEditId=null; $('ntitle').value=''; $('nbody').value=''; $('ntitle').focus(); return; } if (S.tab === 'cust') { const c = custMap()[S.cv.name]; openForm({kind: 'out', customer: c ? c.name : '', date: S.cv.date}); } else openForm({kind: S.tab}); };
 $('fname').oninput = autofill; $('fname').onchange = autofill;
 $('fcancel').onclick = () => show('form', false);
 $('freview').onclick = review;
@@ -676,7 +712,7 @@ $('csend').onclick = send;
 $('list').onclick = onListClick; $('phist').onclick = onListClick;
 $('pbtn_in').onclick = () => { S.prod.view = 'in'; renderProd(); };
 $('pbtn_out').onclick = () => { S.prod.view = 'out'; renderProd(); };
-$('pdetailsave').onclick = saveProductDetails; $('pdelete').onclick = deleteProduct; $('pimagefile').onchange = e => uploadProductImage(e.target.files && e.target.files[0]);
+$('pdetailsave').onclick = saveProductDetails; $('pdelete').onclick = deleteProduct;
 $('pclose').onclick = () => { show('prod', false); clearSel(); };
 $('selX').onclick = clearSel;
 $('selEdit').onclick = () => { const r = selRows()[0]; if (r) openForm({kind: S.sel.kind, edit: r}); };
