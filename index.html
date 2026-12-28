@@ -151,6 +151,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   </div>
   <div class="seg"><button id="pbtn_in">Stock In</button><button id="pbtn_out">Delivery</button></div>
   <div id="phist"></div>
+  <div id="pdeletewrap" class="hidden" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)"><div class="hint">Delete is allowed only when this product has no Stock In or Delivery entries. Its product details, image and stock adjustment history will also be deleted.</div><button class="btn" id="pdelete" style="width:100%;color:var(--bad);border-color:var(--bad)">Delete Product</button></div>
   <div class="btns"><button class="btn" id="pclose">Close</button></div>
 </div></div>
 
@@ -192,7 +193,7 @@ const HOSTED = !(window.google && google.script && google.script.run);
 const $ = id => document.getElementById(id);
 const S = {token: null, user: '', tab: 'stock', d: {stock: [], stockIn: [], delivery: [], products: [], customers: [], productDetails: [], productImages: [], notes: []},
   kind: null, reqId: null, edit: null, prod: null, cv: {name: null, date: null}, sel: {kind: null, ids: []}, unlocked: false,
-  q: [], offline: navigator.onLine === false, syncing: false, syncPin: '', noteEditId: null};
+  q: [], offline: navigator.onLine === false, syncing: false, syncPin: '', noteEditId: null, notePin: '', notesUnlocked: false};
 const IDLE_MS = 20 * 60 * 1000; // login is asked again after 20 minutes without activity
 const store = (() => { for (const st of ['localStorage', 'sessionStorage']) { try { const x = window[st]; x.setItem('_t', '1'); x.removeItem('_t'); return x; } catch (e) {} } return null; })();
 const sget = k => { try { return store ? store.getItem(k) : null; } catch (e) { return null; } };
@@ -227,7 +228,8 @@ function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset
 function authFail(e) { if (e.code === 'AUTH') { logout(true); return true; } return false; }
 const isNet = e => /^Network/.test(e.message);
 const key = s => String(s || '').trim().toLowerCase();
-const pkOf = (name, code) => key(name) + '|' + code;
+const pkOf = (name, code) => key(name) + '|' + String(code || '').trim().toLowerCase();
+const sameProduct = (x, name, code) => key(x.product_name) === key(name) && String(x.code || '').trim().toLowerCase() === String(code || '').trim().toLowerCase();
 
 /* ---- Waiting queue: every change made without internet is saved here, in order ---- */
 const saveQ = () => { sset('q', JSON.stringify(S.q, (k, v) => (k === 'sending' || k === 'pin') ? undefined : v)); inval(); };
@@ -319,16 +321,17 @@ async function login() {
 }
 function logout(expired) {
   if (S.token && !expired) call('logout').catch(() => {});
-  S.token = null; S.unlocked = false; sclear(); clearSel();
+  S.token = null; S.unlocked = false; S.notePin = ''; S.notesUnlocked = false; S.d.notes = []; sclear(); clearSel();
   ['form', 'confirm', 'prod', 'qsheet', 'psheet', 'dsheet'].forEach(i => show(i, false)); show('qbar', false);
   show('app', false); show('login', true);
   if (expired) { $('lerr').textContent = 'Logged out after 20 minutes without activity. Please log in again.' + (S.q.length ? ' Your waiting entries are safe and will sync after login.' : ''); show('lerr', true); }
 }
 function enter() {
+  S.notePin = ''; S.notesUnlocked = false; S.d.notes = [];
   S.last = S.lastPing = Date.now(); sset('ts', S.last);
   show('login', false); show('app', true); $('who').textContent = 'Signed in as ' + S.user; renderBar();
   let c = null; try { c = JSON.parse(sget('dc') || 'null'); } catch (e) {}
-  if (c) { Object.assign(S.d, c); inval(); renderAll(); load(true); } else load();
+  if (c) { Object.assign(S.d, c); S.d.notes = []; inval(); renderAll(); load(true); } else load();
   syncQueue();
 }
 
@@ -337,7 +340,7 @@ async function load(silent) {
   if (!silent) { show('gerr', false); $('list').innerHTML = '<div class="empty"><span class="spin"></span>Loading</div>'; }
   try {
     const r = await call('bootstrap');
-    ['stock', 'stockIn', 'delivery', 'products', 'customers', 'productDetails', 'productImages', 'notes'].forEach(k => S.d[k] = r[k] || []);
+    ['stock', 'stockIn', 'delivery', 'products', 'customers', 'productDetails', 'productImages'].forEach(k => S.d[k] = r[k] || []); S.d.notes = [];
     sset('dc', JSON.stringify(S.d)); inval(); renderAll();
   } catch (e) {
     if (authFail(e) || silent || isNet(e) && S.d.stock.length) return;
@@ -398,14 +401,14 @@ function render() {
   const q = $('q').value.trim().toLowerCase(), T = S.tab, st = V().stock, fin = st.filter(isFin);
   $('title').textContent = {stock: 'Total Stock', in: 'Stock In', out: 'Delivery', fin: 'Stock Out', cust: 'Customer', notes:'Notes', report:'Daily Report'}[T];
   $('finc').textContent = fin.length ? ' (' + fin.length + ')' : '';
-  $('fab').classList.toggle('hidden', !(T === 'in' || T === 'out' || (T === 'cust' && S.cv.name) || T === 'notes'));
+  $('fab').classList.toggle('hidden', !(T === 'in' || T === 'out' || (T === 'cust' && S.cv.name) || (T === 'notes' && S.notesUnlocked)));
   $('fab').textContent = {in: '+ Stock In', out: '+ Delivery', cust: '+ Add order', notes:'+ Add note'}[T] || '';
   let h = '', empty = '';
   if (T === 'stock' || T === 'fin') {
     h = st.filter(r => match(r, q) && (T === 'stock' || isFin(r))).map(prodCard).join('');
     empty = T === 'fin' ? 'Nothing is finished. Every product has stock.' : 'No stock yet. Add a Stock In entry to begin.';
   } else if (T === 'cust') { h = custHtml(q); empty = 'No customers yet. A folder appears when you save a Delivery with a customer name.'; }
-  else if (T === 'notes') { h = '<div class="notesbox"><b>Personal Notes</b><label for="ntitle">Title</label><input id="ntitle" placeholder="Note title"><label for="nbody">Details</label><textarea id="nbody" rows="3" placeholder="Write your note..."></textarea><button class="btn p" id="nsave">Save note</button></div>' + (S.d.notes||[]).filter(n => !q || (n.title+' '+n.body).toLowerCase().includes(q)).map(n => '<div class="noteitem"><b>'+esc(n.title||'Untitled')+'</b><p>'+esc(n.body)+'</p><div class="code">'+esc(n.updated_at||n.created_at||'')+'</div><div class="noteactions"><button class="btn" data-noteedit="'+esc(n.note_id)+'">Edit</button><button class="btn" data-notedel="'+esc(n.note_id)+'">Delete</button></div></div>').join(''); empty='No notes yet.'; }
+  else if (T === 'notes') { if (!S.notesUnlocked) { h = '<div class="notesbox"><b>🔒 Notes Locked</b><p>নোট দেখতে ৪ সংখ্যার PIN দিন।</p><label for="notepin">Notes PIN</label><input id="notepin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Enter PIN"><button class="btn p" id="noteunlock">Unlock Notes</button><div id="notePinErr" class="hint"></div></div>'; empty=''; } else { h = '<div class="notesbox"><b>Personal Notes</b><label for="ntitle">Title</label><input id="ntitle" placeholder="Note title"><label for="nbody">Details</label><textarea id="nbody" rows="3" placeholder="Write your note..."></textarea><button class="btn p" id="nsave">Save note</button><button class="btn" id="notelock" style="margin-left:8px">Lock Notes</button></div>' + (S.d.notes||[]).filter(n => !q || (n.title+' '+n.body).toLowerCase().includes(q)).map(n => '<div class="noteitem"><b>'+esc(n.title||'Untitled')+'</b><p>'+esc(n.body)+'</p><div class="code">'+esc(n.updated_at||n.created_at||'')+'</div><div class="noteactions"><button class="btn" data-noteedit="'+esc(n.note_id)+'">Edit</button><button class="btn" data-notedel="'+esc(n.note_id)+'">Delete</button></div></div>').join(''); } empty='No notes yet.'; }
   else if (T === 'report') { h = '<div class="reportbox"><b>Save Daily Report PDF</b><label for="rdate">Report date</label><input type="date" id="rdate" value="'+today()+'"><label for="rfolder">Google Drive folder</label><select id="rfolder"><option value="">Loading folders…</option></select><button class="btn p" id="rsavepdf">Save PDF</button><div id="rresult" class="hint"></div></div>'; empty=''; setTimeout(loadReportFolders,0); }
   else {
     const rows = (T === 'in' ? V().stockIn : V().delivery).filter(r => match(r, q));
@@ -419,15 +422,22 @@ function render() {
 
 /* ---- Product sheet ---- */
 const prodRows = k => (k === 'in' ? V().stockIn : V().delivery).filter(r => pkOf(r.name_key, r.code) === S.prod.pk);
-function openProduct(pk) { if (!V().stock.some(x => pkOf(x.product_name, x.code) === pk)) return; S.prod = {pk: pk, view: null}; show('prod', true); renderProd(); }
+function openProduct(pk) { if (!V().stock.some(x => pkOf(x.product_name, x.code) === pk)) return; S.prod = {pk: pk, view: null, fromTab:S.tab}; show('prod', true); renderProd(); }
 function renderProd() {
   const v = S.prod.view, r = V().stock.find(x => pkOf(x.product_name, x.code) === S.prod.pk);
   if (r) { $('ptitle').textContent = r.product_name + ' (' + r.code + ')'; $('pbal').textContent = 'Balance: ' + (+r.total_pcs) + ' pcs, ' + (+r.total_cartoon) + ' cartoon, ' + (+r.total_packet) + ' packet'; }
   $('pbtn_in').textContent = 'Stock In (' + prodRows('in').length + ')'; $('pbtn_out').textContent = 'Delivery (' + prodRows('out').length + ')';
+  show('pdeletewrap', S.prod.fromTab === 'stock');
   $('pbtn_in').classList.toggle('on', v === 'in'); $('pbtn_out').classList.toggle('on', v === 'out');
-  const keyp = S.prod.pk, det = (S.d.productDetails||[]).find(x => x.product_key === keyp) || {}, img = (S.d.productImages||[]).find(x => x.product_key === keyp);
+  const keyp = S.prod.pk, det = (S.d.productDetails||[]).find(x => sameProduct(x, r.product_name, r.code) || x.product_key === keyp) || {}, img = (S.d.productImages||[]).find(x => sameProduct(x, r.product_name, r.code) || x.product_key === keyp);
   $('pd_pieces').value = det.pieces_per_carton || ''; $('pd_design').value = det.design || ''; $('pd_colour').value = det.colour || ''; $('pd_type').value = det.product_type || '';
-  $('pimage').src = img ? img.image_url : ''; show('pimage', !!img); show('pimageempty', !img);
+  const pimg = $('pimage');
+  pimg.onerror = () => { show('pimage', false); show('pimageempty', true); $('pimageempty').innerHTML = '📦<small>Image unavailable — upload again</small>'; };
+  if (img) {
+    $('pimageempty').innerHTML = '📦<small>Product image</small>';
+    pimg.src = img.image_url || (img.file_id ? 'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(img.file_id) : '');
+  } else { pimg.removeAttribute('src'); }
+  show('pimage', !!img); show('pimageempty', !img);
   if (!v) { $('phist').innerHTML = '<div class="empty">Choose Stock In or Delivery to see the dates.</div>'; return; }
   $('phist').innerHTML = prodRows(v).map(x => histRow(x, v)).join('') || '<div class="empty">No ' + (v === 'in' ? 'Stock In' : 'Delivery') + ' entries for this product.</div>';
 }
@@ -442,7 +452,30 @@ async function saveProductDetails() {
 async function uploadProductImage(file) {
   const r=V().stock.find(x=>pkOf(x.product_name,x.code)===S.prod.pk); if(!r||!file)return;
   if(file.size>3.5*1024*1024){toast('Choose an image under 3.5 MB.');return;}
-  const reader=new FileReader(); reader.onload=async()=>{try{const out=await call('upload_product_image',{product_name:r.product_name,code:r.code,data_url:reader.result}); S.d.productImages=S.d.productImages.filter(x=>x.product_key!==S.prod.pk); S.d.productImages.push(out.image); sset('dc',JSON.stringify(S.d)); renderProd(); toast('Product image saved.');}catch(e){if(!authFail(e))toast(e.message);}}; reader.readAsDataURL(file);
+  const reader=new FileReader(); reader.onload=async()=>{const preview=reader.result; $('pimage').src=preview; show('pimage',true); show('pimageempty',false); try{const out=await call('upload_product_image',{product_name:r.product_name,code:r.code,data_url:preview}); S.d.productImages=S.d.productImages.filter(x=>x.product_key!==S.prod.pk); S.d.productImages.push(out.image); sset('dc',JSON.stringify(S.d)); renderProd(); toast('Product image saved.');}catch(e){if(!authFail(e))toast(e.message);}}; reader.readAsDataURL(file);
+}
+async function deleteProduct() {
+  if (S.prod.fromTab !== 'stock') return;
+  const r = V().stock.find(x => pkOf(x.product_name,x.code) === S.prod.pk); if (!r) return;
+  const ins = prodRows('in').length, outs = prodRows('out').length;
+  if (ins || outs) { toast('আগে এই Product-এর সব Stock In ও Delivery Entry Delete করুন।'); return; }
+  if (!confirm('আপনি কি নিশ্চিতভাবে এই Product মুছে ফেলতে চান?\n\n' + r.product_name + ' (' + r.code + ')\n\nProduct details, image এবং Stock Adjust history-ও মুছে যাবে।')) return;
+  let pin = '';
+  if (!S.unlocked) { pin = prompt('Delete করার জন্য PIN দিন:') || ''; if (!pin) return; }
+  const b = $('pdelete'); b.disabled = true; b.textContent = 'Deleting…';
+  try {
+    const out = await call('delete_product',{product_name:r.product_name,code:r.code,pin:pin});
+    S.d.stock = out.stock || S.d.stock.filter(x=>pkOf(x.product_name,x.code)!==S.prod.pk);
+    S.d.products = S.d.products.filter(x=>pkOf(x.product_name,x.code)!==S.prod.pk);
+    S.d.productDetails = S.d.productDetails.filter(x=>x.product_key!==S.prod.pk);
+    S.d.productImages = S.d.productImages.filter(x=>x.product_key!==S.prod.pk);
+    sset('dc',JSON.stringify(S.d)); show('prod',false); renderAll(); toast('Product and its related details deleted.');
+  } catch(e) {
+    if (!authFail(e)) {
+      if (e.code==='PIN' || /Wrong PIN/.test(e.message)) { S.unlocked=false; toast('PIN ভুল বা প্রয়োজন। আবার Delete চাপুন।'); }
+      else toast(e.message);
+    }
+  } finally { b.disabled=false; b.textContent='Delete Product'; }
 }
 async function loadReportFolders(){
   const sel=$('rfolder'); if(!sel||S.tab!=='report')return;
@@ -456,12 +489,13 @@ async function saveReportPdf(){
   catch(e){if(!authFail(e))out.textContent=e.message;}
   b.disabled=false;b.textContent='Save PDF';
 }
-async function loadNotes(){try{const r=await call('notes_list');S.d.notes=r.notes;sset('dc',JSON.stringify(S.d));render();}catch(e){if(!authFail(e))toast(e.message);}}
+async function loadNotes(pin){try{const r=await call('notes_list',{pin:pin});S.notePin=pin;S.notesUnlocked=true;S.d.notes=r.notes||[];render();}catch(e){S.notePin='';S.notesUnlocked=false;S.d.notes=[];render();const er=$('notePinErr');if(er)er.textContent=e.message;if(!authFail(e)){} }}
+function lockNotes(){S.notePin='';S.notesUnlocked=false;S.d.notes=[];S.noteEditId=null;render();}
 async function saveNote(id){
-  try{const r=await call('note_save',{note_id:id||'',title:$('ntitle').value,body:$('nbody').value});S.d.notes=r.notes;S.noteEditId=null;sset('dc',JSON.stringify(S.d));render();toast('Note saved.');}
+  try{const r=await call('note_save',{pin:S.notePin,note_id:id||'',title:$('ntitle').value,body:$('nbody').value});S.d.notes=r.notes;S.noteEditId=null;render();toast('Note saved.');}
   catch(e){if(!authFail(e))toast(e.message);}
 }
-async function deleteNote(id){if(!confirm('Delete this note?'))return;try{const r=await call('note_delete',{note_id:id});S.d.notes=r.notes;sset('dc',JSON.stringify(S.d));render();toast('Note deleted.');}catch(e){if(!authFail(e))toast(e.message);}}
+async function deleteNote(id){if(!confirm('Delete this note?'))return;try{const r=await call('note_delete',{pin:S.notePin,note_id:id});S.d.notes=r.notes;render();toast('Note deleted.');}catch(e){if(!authFail(e))toast(e.message);}}
 
 /* ---- Select / edit / delete (all work offline) ---- */
 function updSel() { const n = S.sel.ids.length; show('selbar', n > 0); $('selcnt').textContent = n + ' selected'; show('selEdit', n === 1); renderAll(); }
@@ -627,12 +661,13 @@ $('lp').onkeydown = e => { if (e.key === 'Enter') login(); };
 $('logout').onclick = () => logout(false);
 $('refresh').onclick = () => { load(); syncQueue(); };
 $('q').oninput = render;
-$('list').addEventListener('click', e => { if(e.target.closest('#nsave')) saveNote(S.noteEditId); const ed=e.target.closest('[data-noteedit]'); if(ed){const n=S.d.notes.find(x=>x.note_id===ed.dataset.noteedit);if(n){$('ntitle').value=n.title;$('nbody').value=n.body; S.noteEditId=n.note_id;}} const del=e.target.closest('[data-notedel]');if(del)deleteNote(del.dataset.notedel); if(e.target.closest('#rsavepdf'))saveReportPdf(); });
+$('list').addEventListener('keydown', e => { if(e.target && e.target.id==='notepin' && e.key==='Enter'){e.preventDefault();const b=$('noteunlock');if(b)b.click();} });
+$('list').addEventListener('click', e => { if(e.target.closest('#noteunlock')) { const pin=$('notepin').value.trim(); if(!/^\d{4}$/.test(pin)){const er=$('notePinErr');if(er)er.textContent='৪ সংখ্যার PIN দিন।';return;} loadNotes(pin); } if(e.target.closest('#notelock')) lockNotes(); if(e.target.closest('#nsave')) saveNote(S.noteEditId); const ed=e.target.closest('[data-noteedit]'); if(ed){const n=S.d.notes.find(x=>x.note_id===ed.dataset.noteedit);if(n){$('ntitle').value=n.title;$('nbody').value=n.body; S.noteEditId=n.note_id;}} const del=e.target.closest('[data-notedel]');if(del)deleteNote(del.dataset.notedel); if(e.target.closest('#rsavepdf'))saveReportPdf(); });
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
-  S.tab = b.dataset.tab; S.cv = {name: null, date: null}; $('q').value = ''; clearSel(); if(S.tab==='notes')loadNotes();
+  if(S.tab==='notes' && b.dataset.tab!=='notes') lockNotes(); S.tab = b.dataset.tab; S.cv = {name: null, date: null}; $('q').value = ''; clearSel(); if(S.tab==='notes'){S.notesUnlocked=false;S.notePin='';S.d.notes=[];render();}
 });
-$('fab').onclick = () => { if(S.tab==='notes'){ S.noteEditId=null; $('ntitle').value=''; $('nbody').value=''; $('ntitle').focus(); return; } if (S.tab === 'cust') { const c = custMap()[S.cv.name]; openForm({kind: 'out', customer: c ? c.name : '', date: S.cv.date}); } else openForm({kind: S.tab}); };
+$('fab').onclick = () => { if(S.tab==='notes' && S.notesUnlocked){ S.noteEditId=null; $('ntitle').value=''; $('nbody').value=''; $('ntitle').focus(); return; } if (S.tab === 'cust') { const c = custMap()[S.cv.name]; openForm({kind: 'out', customer: c ? c.name : '', date: S.cv.date}); } else openForm({kind: S.tab}); };
 $('fname').oninput = autofill; $('fname').onchange = autofill;
 $('fcancel').onclick = () => show('form', false);
 $('freview').onclick = review;
@@ -641,7 +676,7 @@ $('csend').onclick = send;
 $('list').onclick = onListClick; $('phist').onclick = onListClick;
 $('pbtn_in').onclick = () => { S.prod.view = 'in'; renderProd(); };
 $('pbtn_out').onclick = () => { S.prod.view = 'out'; renderProd(); };
-$('pdetailsave').onclick = saveProductDetails; $('pimagefile').onchange = e => uploadProductImage(e.target.files && e.target.files[0]);
+$('pdetailsave').onclick = saveProductDetails; $('pdelete').onclick = deleteProduct; $('pimagefile').onchange = e => uploadProductImage(e.target.files && e.target.files[0]);
 $('pclose').onclick = () => { show('prod', false); clearSel(); };
 $('selX').onclick = clearSel;
 $('selEdit').onclick = () => { const r = selRows()[0]; if (r) openForm({kind: S.sel.kind, edit: r}); };
