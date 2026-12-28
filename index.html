@@ -126,6 +126,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <div><label for="fcode">Code</label><input id="fcode" autocomplete="off"></div>
     <div><label for="fdate">Date</label><input id="fdate" type="date"></div>
   </div>
+  <div id="entryDetails" class="pfields" style="margin:10px 0;grid-column:1/-1">
+    <div><label for="fpieces">Pieces per Carton</label><input id="fpieces" placeholder="e.g. 960"></div>
+    <div><label for="fdesign">Design</label><input id="fdesign" placeholder="Design"></div>
+    <div><label for="fcolour">Colour</label><input id="fcolour" placeholder="Colour"></div>
+    <div><label for="ftype">Product Type</label><input id="ftype" placeholder="Product Type"></div>
+  </div>
   <div class="two">
     <div><label for="funit">Unit</label><select id="funit"><option>cartoon</option><option>pcs</option><option>packet</option></select></div>
     <div><label for="fqty">Quantity</label><input id="fqty" type="number" inputmode="decimal" min="0" step="any"></div>
@@ -621,11 +627,24 @@ function openForm(o) {
   $('fname').value = r ? r.product_name : ''; $('fcode').value = r ? r.code : ''; $('fqty').value = r ? r.quantity : '';
   $('fparty').value = r ? (isIn ? r.supplier : r.customer) : (o.customer || ''); $('fnote').value = r ? r.note : ''; $('fpin').value = '';
   $('fdate').value = r ? r.date : (o.date || today()); $('funit').value = r ? r.unit : 'cartoon';
+  const det = findProductDetails(r ? r.product_name : '', r ? r.code : '');
+  ['fpieces','fdesign','fcolour','ftype'].forEach((id,i)=>$(id).value = r ? (i===0?r.pieces_per_carton||'':i===1?r.design||'':i===2?r.colour||'':r.product_type||'') : (det ? [det.pieces_per_carton,det.design,det.colour,det.product_type][i] || '' : ''));
+  ['fpieces','fdesign','fcolour','ftype'].forEach(id=>$(id).readOnly = !isIn);
+  $('entryDetails').style.opacity = isIn ? '1' : '.75';
   show('pinwrap', !S.unlocked); show('ferr', false); show('form', true); if (!r) $('fname').focus();
 }
-function autofill() { const p = S.d.products.find(x => key(x.product_name) === key($('fname').value)); if (p) $('fcode').value = p.code; }
+function findProductDetails(name, code) { return (S.d.productDetails||[]).find(x => (code && String(x.code||'').trim().toLowerCase()===String(code).trim().toLowerCase()) || (name && key(x.product_name)===key(name))) || null; }
+function autofill() {
+  const typedCode = $('fcode').value.trim(), typedName = $('fname').value.trim();
+  let p = typedCode ? S.d.products.find(x=>String(x.code||'').trim().toLowerCase()===typedCode.toLowerCase()) : null;
+  if (!p && typedName) p = S.d.products.find(x=>key(x.product_name)===key(typedName));
+  if (p) { $('fname').value=p.product_name; $('fcode').value=p.code; }
+  const d = findProductDetails($('fname').value, $('fcode').value);
+  if (d) ['fpieces','fdesign','fcolour','ftype'].forEach((id,i)=>$(id).value=[d.pieces_per_carton,d.design,d.colour,d.product_type][i]||'');
+}
 function formData() {
   return {product_name: $('fname').value.trim(), code: $('fcode').value.trim(), date: $('fdate').value, unit: $('funit').value, quantity: $('fqty').value,
+    pieces_per_carton:$('fpieces').value.trim(), design:$('fdesign').value.trim(), colour:$('fcolour').value.trim(), product_type:$('ftype').value.trim(),
     note: $('fnote').value.trim(), pin: $('fpin').value, [S.kind === 'in' ? 'supplier' : 'customer']: $('fparty').value.trim()};
 }
 function review() {
@@ -637,7 +656,7 @@ function review() {
   if (!S.unlocked && !S.offline && !f.pin) er.push('Enter the PIN.');
   if (er.length) { $('ferr').textContent = er.join(' '); show('ferr', true); return; }
   show('ferr', false);
-  const rows = [['Product', f.product_name], ['Code', f.code], ['Unit', f.unit], ['Quantity', f.quantity], [S.kind === 'in' ? 'Supplier' : 'Customer', (S.kind === 'in' ? f.supplier : f.customer) || '-'], ['Date', f.date]];
+  const rows = [['Product', f.product_name], ['Code', f.code], ['Unit', f.unit], ['Quantity', f.quantity], [S.kind === 'in' ? 'Supplier' : 'Customer', (S.kind === 'in' ? f.supplier : f.customer) || '-'], ['Pieces per Carton', f.pieces_per_carton || '-'], ['Design', f.design || '-'], ['Colour', f.colour || '-'], ['Product Type', f.product_type || '-'], ['Date', f.date]];
   $('sumtbl').innerHTML = rows.map(r => '<tr><td>' + r[0] + '</td><td><b>' + esc(r[1]) + '</b></td></tr>').join('');
   show('cerr', false); show('confirm', true);
 }
@@ -704,7 +723,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   S.tab = b.dataset.tab; S.cv = {name: null, date: null}; $('q').value = ''; clearSel(); if(S.tab==='notes')loadNotes();
 });
 $('fab').onclick = () => { if(S.tab==='notes'){ S.noteEditId=null; $('ntitle').value=''; $('nbody').value=''; $('ntitle').focus(); return; } if (S.tab === 'cust') { const c = custMap()[S.cv.name]; openForm({kind: 'out', customer: c ? c.name : '', date: S.cv.date}); } else openForm({kind: S.tab}); };
-$('fname').oninput = autofill; $('fname').onchange = autofill;
+$('fname').oninput = autofill; $('fname').onchange = autofill; $('fcode').oninput = autofill; $('fcode').onchange = autofill;
 $('fcancel').onclick = () => show('form', false);
 $('freview').onclick = review;
 $('cback').onclick = () => show('confirm', false);
