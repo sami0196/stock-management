@@ -1,53 +1,21 @@
-// Keeps the app shell available offline without trapping stale HTML after deploys.
-const C = 'perfume-stock-v2';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
-
-self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(C).then(c => Promise.all(
-      FILES.map(u => fetch(u, {cache: 'no-store'}).then(res => res.ok ? c.put(u, res) : null).catch(() => null))
-    )).then(() => self.skipWaiting())
-  );
+const CACHE_NAME = 'perfume-stock-shell-v1';
+const APP_FILES = ['./', './index.html'];
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));
 });
-
-self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== C).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
-
-self.addEventListener('fetch', e => {
-  const r = e.request;
-  if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
-
-  const isHtml = r.mode === 'navigate' || (r.headers.get('accept') || '').includes('text/html');
-  if (isHtml) {
-    e.respondWith(
-      fetch(r, {cache: 'no-store'})
-        .then(res => {
-          if (res.ok) {
-            const cp = res.clone();
-            caches.open(C).then(c => c.put('index.html', cp));
-          }
-          return res;
-        })
-        .catch(() => caches.match(r, {ignoreSearch: true}).then(h => h || caches.match('index.html')))
-    );
-    return;
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request).then(response => {
+      const copy = response.clone();
+      caches.open(CACHE_NAME).then(cache => cache.put('./index.html', copy));
+      return response;
+    }).catch(() => caches.match('./index.html').then(cached => cached || caches.match('./'))));
   }
-
-  e.respondWith(
-    caches.match(r, {ignoreSearch: true}).then(hit => {
-      const net = fetch(r).then(res => {
-        if (res.ok) {
-          const cp = res.clone();
-          caches.open(C).then(c => c.put(r, cp));
-        }
-        return res;
-      }).catch(() => hit);
-      return hit || net;
-    })
-  );
 });
