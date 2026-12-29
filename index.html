@@ -126,6 +126,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <div><label for="fcode">Code</label><input id="fcode" autocomplete="off"></div>
     <div><label for="fdate">Date</label><input id="fdate" type="date"></div>
   </div>
+  <div id="codehint" class="hint hidden">এই Code-এর একাধিক Product আছে। সঠিক Product Name লিখুন বা তালিকা থেকে নির্বাচন করুন।</div>
   <div id="entryDetails" class="pfields" style="margin:10px 0;grid-column:1/-1">
     <div><label for="fpieces">Pieces per Carton</label><input id="fpieces" placeholder="e.g. 960"></div>
     <div><label for="fdesign">Design</label><input id="fdesign" placeholder="Design"></div>
@@ -625,6 +626,7 @@ function openForm(o) {
   S.kind = o.kind; S.edit = r ? {id: r.request_id, old: r} : null; S.reqId = newId();
   $('ftitle').textContent = (r ? 'Edit ' : '') + (isIn ? 'Stock In' : 'Delivery'); $('fplabel').textContent = isIn ? 'Supplier' : 'Customer';
   $('fname').value = r ? r.product_name : ''; $('fcode').value = r ? r.code : ''; $('fqty').value = r ? r.quantity : '';
+  $('codehint').classList.add('hidden'); $('plist').innerHTML = (S.d.products||[]).map(x => '<option value="' + esc(x.product_name) + '">').join('');
   $('fparty').value = r ? (isIn ? r.supplier : r.customer) : (o.customer || ''); $('fnote').value = r ? r.note : ''; $('fpin').value = '';
   $('fdate').value = r ? r.date : (o.date || today()); $('funit').value = r ? r.unit : 'cartoon';
   const det = findProductDetails(r ? r.product_name : '', r ? r.code : '');
@@ -633,14 +635,40 @@ function openForm(o) {
   $('entryDetails').style.opacity = isIn ? '1' : '.75';
   show('pinwrap', !S.unlocked); show('ferr', false); show('form', true); if (!r) $('fname').focus();
 }
-function findProductDetails(name, code) { return (S.d.productDetails||[]).find(x => (code && String(x.code||'').trim().toLowerCase()===String(code).trim().toLowerCase()) || (name && key(x.product_name)===key(name))) || null; }
-function autofill() {
+function findProductDetails(name, code) {
+  // Product details must match BOTH fields. Matching by code alone mixes details
+  // when several products share one code.
+  return (S.d.productDetails||[]).find(x => key(x.product_name)===key(name) && String(x.code||'').trim().toLowerCase()===String(code||'').trim().toLowerCase()) || null;
+}
+function autofill(source) {
   const typedCode = $('fcode').value.trim(), typedName = $('fname').value.trim();
-  let p = typedCode ? S.d.products.find(x=>String(x.code||'').trim().toLowerCase()===typedCode.toLowerCase()) : null;
-  if (!p && typedName) p = S.d.products.find(x=>key(x.product_name)===key(typedName));
-  if (p) { $('fname').value=p.product_name; $('fcode').value=p.code; }
-  const d = findProductDetails($('fname').value, $('fcode').value);
-  if (d) ['fpieces','fdesign','fcolour','ftype'].forEach((id,i)=>$(id).value=[d.pieces_per_carton,d.design,d.colour,d.product_type][i]||'');
+  const products = S.d.products || [];
+  let codeMatches = typedCode ? products.filter(x => String(x.code||'').trim().toLowerCase()===typedCode.toLowerCase()) : [];
+  const nameMatch = typedName ? products.find(x => key(x.product_name)===key(typedName)) : null;
+
+  // A code may belong to several distinct products. Never silently choose the
+  // first one: let the user identify the intended product by name.
+  if (source === 'code' && codeMatches.length === 1) {
+    $('fname').value = codeMatches[0].product_name;
+  } else if (source === 'code' && codeMatches.length > 1) {
+    const exact = codeMatches.find(x => key(x.product_name)===key(typedName));
+    if (!exact) $('fname').value = '';
+  } else if (source === 'name' && nameMatch) {
+    $('fcode').value = nameMatch.code;
+    codeMatches = products.filter(x => String(x.code||'').trim().toLowerCase()===String(nameMatch.code||'').trim().toLowerCase());
+  }
+
+  const currentName = $('fname').value.trim(), currentCode = $('fcode').value.trim();
+  const currentMatches = products.filter(x => key(x.product_name)===key(currentName) && String(x.code||'').trim().toLowerCase()===currentCode.toLowerCase());
+  const ambiguous = codeMatches.length > 1 && !currentMatches.length;
+  $('codehint').classList.toggle('hidden', !ambiguous);
+  $('plist').innerHTML = (codeMatches.length > 1 ? codeMatches : products).map(x => '<option value="' + esc(x.product_name) + '">').join('');
+
+  const d = findProductDetails(currentName, currentCode);
+  ['fpieces','fdesign','fcolour','ftype'].forEach((id,i)=> {
+    if (d) $(id).value = [d.pieces_per_carton,d.design,d.colour,d.product_type][i] || '';
+    else if (source === 'code' || source === 'name') $(id).value = '';
+  });
 }
 function formData() {
   return {product_name: $('fname').value.trim(), code: $('fcode').value.trim(), date: $('fdate').value, unit: $('funit').value, quantity: $('fqty').value,
@@ -723,7 +751,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   S.tab = b.dataset.tab; S.cv = {name: null, date: null}; $('q').value = ''; clearSel(); if(S.tab==='notes')loadNotes();
 });
 $('fab').onclick = () => { if(S.tab==='notes'){ S.noteEditId=null; $('ntitle').value=''; $('nbody').value=''; $('ntitle').focus(); return; } if (S.tab === 'cust') { const c = custMap()[S.cv.name]; openForm({kind: 'out', customer: c ? c.name : '', date: S.cv.date}); } else openForm({kind: S.tab}); };
-$('fname').oninput = autofill; $('fname').onchange = autofill; $('fcode').oninput = autofill; $('fcode').onchange = autofill;
+$('fname').oninput = () => autofill('name'); $('fname').onchange = () => autofill('name'); $('fcode').oninput = () => autofill('code'); $('fcode').onchange = () => autofill('code');
 $('fcancel').onclick = () => show('form', false);
 $('freview').onclick = review;
 $('cback').onclick = () => show('confirm', false);
